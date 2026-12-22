@@ -22,7 +22,8 @@
     URL_APP: C.URL_APP || (location.origin + location.pathname.replace(/[^/]*$/, "")),
     ZONA_HORARIA: C.ZONA_HORARIA || "America/Bogota",
     MONEDA: C.MONEDA || "COP",
-    TIPOS_COMBUSTIBLE: C.TIPOS_COMBUSTIBLE || ["Corriente", "Extra", "Diésel (ACPM)", "GNV"],
+    TIPOS_COMBUSTIBLE: C.TIPOS_COMBUSTIBLE || ["Corriente", "Extra", "Diésel (ACPM)", "GNV", "Urea (AdBlue)"],
+    TIPOS_NO_COMBUSTIBLE: C.TIPOS_NO_COMBUSTIBLE || ["Urea (AdBlue)"],
     MEDIOS_RECARGA: C.MEDIOS_RECARGA || ["Transferencia", "Efectivo", "Tarjeta corporativa", "Otro"],
     BUCKET_RECIBOS: C.BUCKET_RECIBOS || "recibos",
 
@@ -33,6 +34,18 @@
 
     PROVEEDOR: C.PROVEEDOR || {},
     PRIVACIDAD: C.PRIVACIDAD || { mostrar: false, texto: "" },
+  };
+
+  // ---------- Insumos que se cargan en la estación pero NO son combustible ----------
+  // Caso típico: la urea (AdBlue) que requieren los motores diésel modernos.
+  // Su costo SÍ cuenta como gasto del vehículo y entra en el cuadre de saldos,
+  // pero sus galones NO entran en el rendimiento (km/galón) ni en el balance de
+  // combustible, porque no mueven el vehículo. Tampoco se les aplica la alerta de
+  // capacidad del tanque: van a un depósito aparte, mucho más pequeño.
+  const NO_COMB = (window.KE_CONFIG.TIPOS_NO_COMBUSTIBLE || []).map((s) => String(s).trim().toLowerCase());
+  window.KE_CONFIG.esCombustible = function (t) {
+    const tipo = String((t && (t.tipo_combustible ?? t)) || "").trim().toLowerCase();
+    return !NO_COMB.includes(tipo);
   };
 
   // ---------- Colores de la marca del cliente ----------

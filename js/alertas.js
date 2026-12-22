@@ -5,6 +5,11 @@
    de mercado, caída de rendimiento (km/galón), dos tanqueos muy
    seguidos, kilometraje que retrocede o recibo repetido.
    No modifica nada: solo marca para que el administrador revise.
+
+   Los insumos que no son combustible (urea / AdBlue, ver
+   KE_CONFIG.TIPOS_NO_COMBUSTIBLE) quedan fuera de las reglas que miden
+   consumo —capacidad del tanque, frecuencia y rendimiento— pero siguen
+   sujetos a las demás.
    ============================================================ */
 window.KE_ALERTAS = (function () {
 
@@ -45,6 +50,16 @@ window.KE_ALERTAS = (function () {
     const rendimiento = {};
     if (!o.activas) return { porId, rendimiento, total: 0 };
 
+    // ¿Es combustible que mueve el vehículo? La urea (AdBlue) y similares no lo son:
+    // se excluyen de capacidad del tanque, frecuencia y rendimiento, pero sí se les
+    // revisa el kilometraje, la aritmética del recibo y el resto de controles.
+    const esCombustible = (window.KE_CONFIG && KE_CONFIG.esCombustible)
+      ? KE_CONFIG.esCombustible
+      : (() => {
+          const lista = (o.tiposNoCombustible || []).map((s) => String(s).trim().toLowerCase());
+          return (t) => !lista.includes(String((t && t.tipo_combustible) || "").trim().toLowerCase());
+        })();
+
     const agregar = (id, tipo, texto) => {
       if (!porId.has(id)) porId.set(id, []);
       porId.get(id).push({ tipo, nivel: TIPOS[tipo].nivel, etiqueta: TIPOS[tipo].etiqueta, texto });
@@ -52,9 +67,11 @@ window.KE_ALERTAS = (function () {
 
     const vehiculoDe = (placa) => vehiculos.find((v) => v.placa === placa) || {};
     const validos = tanqueos.filter((t) => t.estado !== "rechazado");
+    const soloCombustible = validos.filter(esCombustible);
 
     // ---------- 1. Capacidad del tanque ----------
-    validos.forEach((t) => {
+    // La urea va a un depósito propio, mucho más pequeño: no se compara con el tanque.
+    soloCombustible.forEach((t) => {
       const cap = num(vehiculoDe(t.placa).capacidad_tanque);
       const gal = num(t.galones);
       if (cap && gal && gal > cap * (1 + o.margenCapacidadTanque / 100)) {
@@ -85,25 +102,36 @@ window.KE_ALERTAS = (function () {
     placas.forEach((placa) => {
       const lista = validos.filter((t) => t.placa === placa)
         .sort((a, b) => new Date(a.fecha_tanqueo) - new Date(b.fecha_tanqueo));
+      // Para frecuencia y rendimiento solo cuentan las cargas de combustible: una
+      // parada a cargar urea no es un tanqueo ni aporta galones que muevan el vehículo.
+      const listaComb = lista.filter(esCombustible);
 
       // 3a. Tanqueos muy seguidos
-      for (let i = 1; i < lista.length; i++) {
-        const horas = (new Date(lista[i].fecha_tanqueo) - new Date(lista[i - 1].fecha_tanqueo)) / HORA;
+      for (let i = 1; i < listaComb.length; i++) {
+        const horas = (new Date(listaComb[i].fecha_tanqueo) - new Date(listaComb[i - 1].fecha_tanqueo)) / HORA;
         if (horas >= 0 && horas < o.horasEntreTanqueos) {
-          agregar(lista[i].id, "frecuencia", `Hay otro tanqueo del mismo vehículo ${horas < 1 ? "hace menos de una hora" : "hace " + horas.toFixed(1) + " horas"} (recibo ${lista[i - 1].numero_recibo}).`);
+          agregar(listaComb[i].id, "frecuencia", `Hay otro tanqueo del mismo vehículo ${horas < 1 ? "hace menos de una hora" : "hace " + horas.toFixed(1) + " horas"} (recibo ${listaComb[i - 1].numero_recibo}).`);
         }
       }
 
-      // 3b. Kilometraje y rendimiento (km por galón entre tanqueos consecutivos)
-      const conKm = lista.filter((t) => num(t.kilometraje));
+      // 3b. Kilometraje que retrocede. Se revisa en TODOS los registros, incluidos
+      //     los de urea: un odómetro mal leído es un error en cualquier caso.
+      if (o.revisarKilometraje) {
+        const conKmTodos = lista.filter((t) => num(t.kilometraje));
+        for (let i = 1; i < conKmTodos.length; i++) {
+          const antes = conKmTodos[i - 1], ahora = conKmTodos[i];
+          if (num(ahora.kilometraje) - num(antes.kilometraje) < 0) {
+            agregar(ahora.id, "kilometraje", `El kilometraje (${num(ahora.kilometraje).toLocaleString("es-CO")}) es menor que el del registro anterior (${num(antes.kilometraje).toLocaleString("es-CO")}).`);
+          }
+        }
+      }
+
+      // 3c. Rendimiento: km por galón entre cargas de combustible consecutivas
+      const conKm = listaComb.filter((t) => num(t.kilometraje));
       const pares = [];
       for (let i = 1; i < conKm.length; i++) {
         const antes = conKm[i - 1], ahora = conKm[i];
         const dif = num(ahora.kilometraje) - num(antes.kilometraje);
-        if (o.revisarKilometraje && dif < 0) {
-          agregar(ahora.id, "kilometraje", `El kilometraje (${num(ahora.kilometraje).toLocaleString("es-CO")}) es menor que el del tanqueo anterior (${num(antes.kilometraje).toLocaleString("es-CO")}).`);
-          continue;
-        }
         const gal = num(ahora.galones);
         if (dif > 0 && gal > 0) pares.push({ t: ahora, kmGalon: dif / gal, km: dif });
       }

@@ -16,6 +16,11 @@
   const nombreDe = (id) => (S.perfiles.find((p) => p.id === id) || {}).nombre || "—";
   const vehiculoDe = (placa) => S.vehiculos.find((v) => v.placa === placa) || {};
   const cuentaGasto = (t) => t.estado !== "rechazado";
+  // La urea (AdBlue) se paga con el mismo presupuesto, así que cuenta como gasto,
+  // pero sus galones no son combustible: no entran en los totales de galones ni en
+  // los cálculos de rendimiento. Ver KE_CONFIG.TIPOS_NO_COMBUSTIBLE.
+  const esComb = (t) => (cfg.esCombustible ? cfg.esCombustible(t) : true);
+  const sumaGal = (lista) => lista.reduce((a, t) => a + (esComb(t) ? Number(t.galones) || 0 : 0), 0);
   const conductores = () => S.perfiles.filter((p) => p.activo);
 
   // ============================================================
@@ -153,7 +158,7 @@
     const gastoTotal = validos.reduce((a, t) => a + Number(t.valor_total), 0);
     const delMes = validos.filter((t) => mesDe(t.fecha_tanqueo) === mesActual);
     const gastoMes = delMes.reduce((a, t) => a + Number(t.valor_total), 0);
-    const galMes = delMes.reduce((a, t) => a + Number(t.galones), 0);
+    const galMes = sumaGal(delMes);
     const pendientes = S.tanqueos.filter((t) => t.estado === "pendiente");
     const saldo = totalRecargas - gastoTotal;
 
@@ -189,7 +194,7 @@
     // Por vehículo (año actual)
     const delAnio = validos.filter((t) => mesDe(t.fecha_tanqueo).startsWith(anio));
     const porVeh = {};
-    delAnio.forEach((t) => { porVeh[t.placa] = porVeh[t.placa] || { gasto: 0, gal: 0, n: 0, km: [] }; porVeh[t.placa].gasto += Number(t.valor_total); porVeh[t.placa].gal += Number(t.galones); porVeh[t.placa].n++; if (t.kilometraje) porVeh[t.placa].km.push(t.kilometraje); });
+    delAnio.forEach((t) => { porVeh[t.placa] = porVeh[t.placa] || { gasto: 0, gal: 0, n: 0, km: [] }; porVeh[t.placa].gasto += Number(t.valor_total); if (esComb(t)) porVeh[t.placa].gal += Number(t.galones); porVeh[t.placa].n++; if (t.kilometraje) porVeh[t.placa].km.push(t.kilometraje); });
     const placas = S.vehiculos.map((v) => v.placa).filter((p) => porVeh[p]);
     grafica("chartVehiculos", "doughnut", placas, [{ data: placas.map((p) => porVeh[p].gasto), backgroundColor: ["#0b3d91", "#f59e0b", "#16a34a", "#dc2626", "#7c3aed", "#0891b2", "#db2777"] }]);
 
@@ -278,7 +283,7 @@
   function renderTanqueos() {
     const lista = tanqueosFiltrados();
     const total = lista.filter(cuentaGasto).reduce((a, t) => a + Number(t.valor_total), 0);
-    const gal = lista.filter(cuentaGasto).reduce((a, t) => a + Number(t.galones), 0);
+    const gal = sumaGal(lista.filter(cuentaGasto));
     const conAlerta = lista.filter((t) => (S.alertas.porId.get(t.id) || []).length).length;
     $("#resumenFiltro").innerHTML = `${lista.length} registros · ${fmtNum(gal, 2)} galones · ${fmtCOP(total)} (sin rechazados)` +
       (conAlerta ? ` · <strong style="color:var(--red)">${conAlerta} con alerta</strong>` : "");
@@ -376,7 +381,7 @@
       ["Total recargado", totalRecargas],
       ["Gasto acumulado (aprobados + pendientes)", gastoTotal],
       ["Gasto del mes actual", delMes.reduce((a, t) => a + Number(t.valor_total), 0)],
-      ["Galones del mes actual", delMes.reduce((a, t) => a + Number(t.galones), 0)],
+      ["Galones del mes actual", sumaGal(delMes)],
       ["Tanqueos pendientes por revisar", pendientes.length],
       ["Valor pendiente por revisar", pendientes.reduce((a, t) => a + Number(t.valor_total), 0)],
       [],
@@ -384,14 +389,14 @@
       ["Placa", "Vehículo", "Conductor", "Tanqueos", "Galones", "Gasto", "$/galón promedio", "Km recorridos*"],
     ];
     const porVeh = {};
-    validos.filter((t) => mesDe(t.fecha_tanqueo).startsWith(anio)).forEach((t) => { const s = (porVeh[t.placa] = porVeh[t.placa] || { gasto: 0, gal: 0, n: 0, km: [] }); s.gasto += Number(t.valor_total); s.gal += Number(t.galones); s.n++; if (t.kilometraje) s.km.push(t.kilometraje); });
+    validos.filter((t) => mesDe(t.fecha_tanqueo).startsWith(anio)).forEach((t) => { const s = (porVeh[t.placa] = porVeh[t.placa] || { gasto: 0, gal: 0, n: 0, km: [] }); s.gasto += Number(t.valor_total); if (esComb(t)) s.gal += Number(t.galones); s.n++; if (t.kilometraje) s.km.push(t.kilometraje); });
     S.vehiculos.forEach((v) => { const s = porVeh[v.placa]; if (!s) return; filas.push([v.placa, v.marca_modelo, nombreDe(v.conductor_id), s.n, s.gal, s.gasto, s.gal ? s.gasto / s.gal : 0, s.km.length > 1 ? Math.max(...s.km) - Math.min(...s.km) : null]); });
     filas.push(["* Diferencia entre el mayor y menor kilometraje registrado en el año"]);
     filas.push([]);
     filas.push(["Gasto mensual"]);
     filas.push(["Mes", "Tanqueos", "Galones", "Gasto"]);
     const porMes = {};
-    validos.forEach((t) => { const m = mesDe(t.fecha_tanqueo); const s = (porMes[m] = porMes[m] || { n: 0, gal: 0, gasto: 0 }); s.n++; s.gal += Number(t.galones); s.gasto += Number(t.valor_total); });
+    validos.forEach((t) => { const m = mesDe(t.fecha_tanqueo); const s = (porMes[m] = porMes[m] || { n: 0, gal: 0, gasto: 0 }); s.n++; if (esComb(t)) s.gal += Number(t.galones); s.gasto += Number(t.valor_total); });
     Object.keys(porMes).sort().forEach((m) => filas.push([m, porMes[m].n, porMes[m].gal, porMes[m].gasto]));
 
     const ws = XLSX.utils.aoa_to_sheet(filas);
@@ -498,6 +503,8 @@
       [],
       ["Indicador", "Valor"],
       ["Combustible comprado (galones)", Number(t.galones.toFixed(2))],
+      ["Gasto en combustible", Math.round(t.gastoCombustible ?? t.gasto)],
+      ["Gasto en urea / otros insumos", Math.round(t.gastoOtros || 0)],
       ["Gasto del período", Math.round(t.gasto)],
       ["Kilómetros recorridos", Math.round(t.km)],
       ["Galones por encima de lo esperado", Number(t.galonesExceso.toFixed(2))],
@@ -516,7 +523,8 @@
     const wsR = XLSX.utils.aoa_to_sheet(resumen);
     wsR["!cols"] = [{ wch: 48 }, { wch: 22 }];
     if (wsR["B4"]) wsR["B4"].z = FMT_FECHA_HORA;
-    ["B8", "B11"].forEach((c) => { if (wsR[c]) wsR[c].z = FMT_COP; });
+    // Filas en pesos: gasto en combustible (8), en urea (9), total (10) y pérdida estimada (13)
+    ["B8", "B9", "B10", "B13"].forEach((c) => { if (wsR[c]) wsR[c].z = FMT_COP; });
     XLSX.utils.book_append_sheet(wb, wsR, "Resumen de riesgo");
     XLSX.utils.book_append_sheet(wb, hojaRiesgo(), "Balance por vehículo");
     const wsC = XLSX.utils.json_to_sheet(r.conductores.map((c) => ({
@@ -1149,7 +1157,7 @@
 
     $("#rgKpis").innerHTML = `
       <div class="kpi ${t.valorExceso > 0 ? "red" : "green"}"><div class="label">Pérdida estimada</div><div class="value">${fmtCOP(t.valorExceso)}</div><div class="sub">${fmtNum(t.galonesExceso, 1)} galones de más</div></div>
-      <div class="kpi"><div class="label">Combustible comprado</div><div class="value">${fmtNum(t.galones, 0)} gal</div><div class="sub">${fmtCOP(t.gasto)} · ${fmtNum(t.km, 0)} km</div></div>
+      <div class="kpi"><div class="label">Combustible comprado</div><div class="value">${fmtNum(t.galones, 0)} gal</div><div class="sub">${fmtCOP(t.gastoCombustible ?? t.gasto)} · ${fmtNum(t.km, 0)} km${t.gastoOtros ? ` · + ${fmtCOP(t.gastoOtros)} en urea` : ""}</div></div>
       <div class="kpi ${t.porcentajeExceso > 10 ? "red" : t.porcentajeExceso > 5 ? "amber" : "green"}"><div class="label">Exceso sobre lo esperado</div><div class="value">${fmtNum(t.porcentajeExceso, 1)} %</div><div class="sub">sobre el consumo teórico</div></div>
       <div class="kpi ${t.vehiculosEnRiesgo ? "red" : "green"}"><div class="label">Vehículos en riesgo</div><div class="value">${t.vehiculosEnRiesgo}</div><div class="sub">de ${r.vehiculos.length} con movimiento</div></div>
       <div class="kpi ${casosAbiertos().length ? "amber" : "green"}"><div class="label">Casos por resolver</div><div class="value">${casosAbiertos().length}</div><div class="sub">${fmtCOP(casosAbiertos().reduce((a, c) => a + Number(c.valor_estimado || 0), 0))} en revisión</div></div>`;
@@ -1368,7 +1376,9 @@
       periodo: ym, desde, hasta, tanqueos, recargas, validos,
       saldoInicial, totalRecargas, totalGasto,
       saldoFinal: saldoInicial + totalRecargas - totalGasto,
-      galones: validos.reduce((a, t) => a + Number(t.galones), 0),
+      galones: sumaGal(validos),
+      galonesOtros: validos.reduce((a, t) => a + (esComb(t) ? 0 : Number(t.galones) || 0), 0),
+      gastoOtros: validos.reduce((a, t) => a + (esComb(t) ? 0 : Number(t.valor_total) || 0), 0),
       km: riesgo ? Math.round(riesgo.totales.km) : 0,
       pendientes: tanqueos.filter((t) => t.estado === "pendiente").length,
       rechazados: tanqueos.filter((t) => t.estado === "rechazado").length,
@@ -1512,6 +1522,7 @@
         fecha_inicio: d.desde, fecha_fin: d.hasta,
         saldo_inicial: d.saldoInicial, total_recargas: d.totalRecargas, total_gasto: d.totalGasto, saldo_final: d.saldoFinal,
         galones: Number(d.galones.toFixed(3)), km_recorridos: d.km, n_tanqueos: d.validos.length,
+        gasto_otros: Math.round(d.gastoOtros || 0), galones_otros: Number((d.galonesOtros || 0).toFixed(3)),
         n_recargas: d.recargas.length, n_rechazados: d.rechazados, n_alertas: d.nAlertas,
         perdida_estimada: Math.round(d.perdida), casos_abiertos: casosAbiertos().length,
         detalle: d.detalleVehiculos, observaciones: form.observaciones.value.trim() || null,
@@ -1587,9 +1598,12 @@
       ["SALDO FINAL", Number(c.saldo_final)],
       [],
       ["INDICADORES", ""],
-      ["Galones consumidos", Number(c.galones)],
+      ["Galones de combustible consumidos", Number(c.galones)],
+      [`Urea / otros insumos (${fmtNum(Number(c.galones_otros) || 0, 2)} gal, ya incluidos arriba en el consumo)`, Number(c.gasto_otros) || 0],
       ["Kilómetros recorridos", Number(c.km_recorridos)],
-      ["Costo por galón promedio", Number(c.galones) ? Number(c.total_gasto) / Number(c.galones) : 0],
+      // El costo por galón se calcula solo con el combustible: la urea es mucho más
+      // barata y mezclarla daría un promedio que no corresponde a ningún precio real.
+      ["Costo por galón promedio", Number(c.galones) ? (Number(c.total_gasto) - (Number(c.gasto_otros) || 0)) / Number(c.galones) : 0],
       ["Costo por kilómetro", Number(c.km_recorridos) ? Number(c.total_gasto) / Number(c.km_recorridos) : 0],
       ["Tanqueos rechazados", c.n_rechazados || 0],
       ["Tanqueos con alerta", c.n_alertas || 0],
@@ -1608,10 +1622,12 @@
     ];
     const ws = XLSX.utils.aoa_to_sheet(filas);
     ws["!cols"] = [{ wch: 44 }, { wch: 30 }];
-    ["B9", "B10", "B11", "B12", "B17", "B18", "B21"].forEach((k) => { if (ws[k]) ws[k].z = FMT_COP; });
+    // Pesos: saldo inicial (9), recargas (10), consumo (11), saldo final (12),
+    // urea (16), costo por galón (18), costo por km (19) y pérdida estimada (22).
+    ["B9", "B10", "B11", "B12", "B16", "B18", "B19", "B22"].forEach((k) => { if (ws[k]) ws[k].z = FMT_COP; });
     if (ws["B6"]) ws["B6"].z = FMT_FECHA_HORA;
-    if (ws["B15"]) ws["B15"].z = "0.00";
-    if (ws["B16"]) ws["B16"].z = "#,##0";
+    if (ws["B15"]) ws["B15"].z = "0.00";     // galones de combustible
+    if (ws["B17"]) ws["B17"].z = "#,##0";    // kilómetros
     XLSX.utils.book_append_sheet(wb, ws, "Acta");
 
     const det = Array.isArray(c.detalle) ? c.detalle : [];

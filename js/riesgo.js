@@ -16,6 +16,12 @@
    lo que detecta DETERIORO en el tiempo, no el nivel absoluto de pérdida.
    Cada resultado indica qué referencia usó para que nadie saque conclusiones
    de más.
+
+   UREA / ADBLUE
+   Los insumos marcados en KE_CONFIG.TIPOS_NO_COMBUSTIBLE no mueven el vehículo:
+   su costo sí cuenta como gasto (sale del mismo presupuesto), pero sus galones
+   quedan fuera del rendimiento y del balance, y el precio promedio por galón se
+   calcula solo con el combustible.
    ============================================================ */
 window.KE_RIESGO = (function () {
 
@@ -35,9 +41,14 @@ window.KE_RIESGO = (function () {
   ];
   const nivelDe = (p) => NIVELES.find((n) => p >= n.min) || NIVELES[NIVELES.length - 1];
 
-  /** Pares consecutivos (km recorridos / galones) de un vehículo, en orden cronológico. */
+  /** ¿Mueve el vehículo? La urea (AdBlue) se paga igual pero no es combustible. */
+  const esCombustible = (t) => (window.KE_CONFIG && KE_CONFIG.esCombustible) ? KE_CONFIG.esCombustible(t) : true;
+
+  /** Pares consecutivos (km recorridos / galones) de un vehículo, en orden cronológico.
+   *  Solo cargas de combustible: una parada a cargar urea no aporta galones que muevan
+   *  el vehículo, así que el tramo va de una carga de combustible a la siguiente. */
   function paresRendimiento(lista) {
-    const conKm = lista.filter((t) => num(t.kilometraje)).sort((a, b) => new Date(a.fecha_tanqueo) - new Date(b.fecha_tanqueo));
+    const conKm = lista.filter((t) => esCombustible(t) && num(t.kilometraje)).sort((a, b) => new Date(a.fecha_tanqueo) - new Date(b.fecha_tanqueo));
     const pares = [];
     for (let i = 1; i < conKm.length; i++) {
       const dif = num(conKm[i].kilometraje) - num(conKm[i - 1].kilometraje);
@@ -79,9 +90,17 @@ window.KE_RIESGO = (function () {
       const lista = validos.filter((t) => t.placa === placa).sort((a, b) => new Date(a.fecha_tanqueo) - new Date(b.fecha_tanqueo));
       const historico = validosTodos.filter((t) => t.placa === placa);
 
-      const galones = lista.reduce((a, t) => a + (num(t.galones) || 0), 0);
+      // Galones: solo combustible (la urea no mueve el vehículo).
+      // Gasto: todo lo pagado, urea incluida, porque sí sale del mismo presupuesto.
+      const listaComb = lista.filter(esCombustible);
+      const galones = listaComb.reduce((a, t) => a + (num(t.galones) || 0), 0);
+      const gastoCombustible = listaComb.reduce((a, t) => a + (num(t.valor_total) || 0), 0);
       const gasto = lista.reduce((a, t) => a + (num(t.valor_total) || 0), 0);
-      const precioPromedio = galones ? gasto / galones : 0;
+      const gastoOtros = gasto - gastoCombustible;
+      const galonesOtros = lista.filter((t) => !esCombustible(t)).reduce((a, t) => a + (num(t.galones) || 0), 0);
+      // El precio por galón que se usa para valorar la diferencia debe ser el del
+      // combustible: mezclarlo con la urea, mucho más barata, lo subestimaría.
+      const precioPromedio = galones ? gastoCombustible / galones : 0;
 
       const pares = paresRendimiento(lista);
       const km = pares.reduce((a, p) => a + p.km, 0);
@@ -127,7 +146,7 @@ window.KE_RIESGO = (function () {
 
       vehiculosRiesgo.push({
         placa, vehiculo: v.marca_modelo || "", conductor: nombreDe(v.conductor_id), conductor_id: v.conductor_id || null,
-        tanqueos: lista.length, galones, gasto, precioPromedio, km,
+        tanqueos: lista.length, galones, gasto, gastoCombustible, gastoOtros, galonesOtros, precioPromedio, km,
         rendimientoReal, base, referencia, confiable,
         galonesTeoricos, diferenciaGal, diferenciaPct, valorDiferencia,
         conAlerta, nAlertas, detalleAlertas,
@@ -146,7 +165,8 @@ window.KE_RIESGO = (function () {
         id, nombre: id === "sin" ? "Sin conductor" : nombreDe(id), tanqueos: 0, galones: 0, gasto: 0,
         conAlerta: 0, puntos: 0, detalleAlertas: {}, placas: new Set(),
       });
-      c.tanqueos++; c.galones += num(t.galones) || 0; c.gasto += num(t.valor_total) || 0; c.placas.add(t.placa);
+      c.tanqueos++; c.gasto += num(t.valor_total) || 0; c.placas.add(t.placa);
+      if (esCombustible(t)) c.galones += num(t.galones) || 0;
       const al = alertasDe(t.id);
       if (al.length) c.conAlerta++;
       al.forEach((a) => { c.puntos += pesoAlerta(a); c.detalleAlertas[a.tipo] = (c.detalleAlertas[a.tipo] || 0) + 1; });
@@ -169,6 +189,9 @@ window.KE_RIESGO = (function () {
       tanqueos: validos.length,
       galones: vehiculosRiesgo.reduce((a, v) => a + v.galones, 0),
       gasto: vehiculosRiesgo.reduce((a, v) => a + v.gasto, 0),
+      gastoCombustible: vehiculosRiesgo.reduce((a, v) => a + v.gastoCombustible, 0),
+      gastoOtros: vehiculosRiesgo.reduce((a, v) => a + v.gastoOtros, 0),
+      galonesOtros: vehiculosRiesgo.reduce((a, v) => a + v.galonesOtros, 0),
       galonesExceso: vehiculosRiesgo.reduce((a, v) => a + Math.max(0, v.diferenciaGal || 0), 0),
       valorExceso: vehiculosRiesgo.reduce((a, v) => a + v.valorDiferencia, 0),
       conAlerta: vehiculosRiesgo.reduce((a, v) => a + v.conAlerta, 0),

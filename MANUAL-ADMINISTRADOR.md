@@ -169,6 +169,23 @@ En **Resumen → Consumo por vehículo** aparece:
 
 Para que estos números sean confiables, pide a los conductores que **siempre anoten el kilometraje**.
 
+Dos cosas que debes comparar con cuidado:
+
+- **Compara cada vehículo contra su propio combustible.** Un diésel rinde entre 25 % y 30 % más que
+  una gasolina del mismo modelo. Si ves una camioneta rindiendo mucho más que otra igual, lo primero
+  es verificar que la ficha de cada una diga el combustible correcto, en **Vehículos**.
+- **El precio por galón delata el combustible.** Si un registro dice "Diésel" pero se pagó a precio de
+  gasolina, el tipo quedó mal escrito. La alerta *Precio fuera de rango* los caza sola, porque compara
+  cada recibo solo contra los de su mismo tipo.
+
+### La urea (AdBlue)
+
+Si tienes vehículos diésel modernos que cargan urea, regístrala con el tipo **Urea (AdBlue)**, nunca
+como diésel. La app la trata aparte: su costo cuenta como gasto del vehículo, pero sus galones no
+entran en el rendimiento ni en el balance de combustible, que es lo correcto, porque la urea no mueve
+el vehículo. Si se registra como diésel, el vehículo aparece gastando más combustible del que gastó y
+su rendimiento se hunde sin motivo.
+
 ---
 
 ## 6. Recargas y saldo

@@ -126,7 +126,10 @@ window.KE_OCR = (function () {
     if (r) campos.numero_recibo = r.valor.replace(/\s+/g, "").replace(/^-/, "");
 
     // Tipo de combustible
-    if (/DIESEL|DISEL|ACPM|A\.C\.P\.M|B10|B12/.test(texto)) campos.tipo_combustible = "Diésel (ACPM)";
+    // La urea (AdBlue) va primero: su recibo suele traer impresa también la palabra
+    // "diesel" (nombre del surtidor o de la estación) y se clasificaría mal.
+    if (/\bUREA\b|AD\s?BLUE|\bAUS\s?32\b|\bARLA\s?32\b/.test(texto)) campos.tipo_combustible = "Urea (AdBlue)";
+    else if (/DIESEL|DISEL|ACPM|A\.C\.P\.M|B10|B12/.test(texto)) campos.tipo_combustible = "Diésel (ACPM)";
     else if (/\bGNV\b|GAS NATURAL|\bGNC\b/.test(texto)) campos.tipo_combustible = "GNV";
     else if (/\bEXTRA\b|PREMIUM|SUPER|\bE\s?95\b/.test(texto)) campos.tipo_combustible = "Extra";
     else if (/CORRIENTE|CTE\b|REGULAR|GASOLINA|MOTOR/.test(texto)) campos.tipo_combustible = "Corriente";

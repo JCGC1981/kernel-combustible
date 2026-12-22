@@ -876,7 +876,9 @@ create table if not exists public.cierres (
   total_gasto        numeric(14,2) not null default 0,
   saldo_final        numeric(14,2) not null default 0,
 
-  galones            numeric(12,3) not null default 0,
+  galones            numeric(12,3) not null default 0,   -- solo combustible
+  gasto_otros        numeric(14,2) not null default 0,    -- urea/AdBlue: ya incluido en total_gasto
+  galones_otros      numeric(12,3) not null default 0,    -- galones de urea: NO incluidos en "galones"
   km_recorridos      integer       not null default 0,
   n_tanqueos         integer       not null default 0,
   n_recargas         integer       not null default 0,
@@ -891,6 +893,13 @@ create table if not exists public.cierres (
   cerrado_por        uuid references public.perfiles(id),
   cerrado_en         timestamptz not null default now()
 );
+
+-- Si la tabla ya existía de una versión anterior, agrega las columnas nuevas.
+alter table public.cierres add column if not exists gasto_otros   numeric(14,2) not null default 0;
+alter table public.cierres add column if not exists galones_otros numeric(12,3) not null default 0;
+
+comment on column public.cierres.gasto_otros is 'Gasto del período en insumos que no son combustible (urea/AdBlue). Ya viene incluido en total_gasto.';
+comment on column public.cierres.galones_otros is 'Galones de esos insumos. NO están incluidos en la columna galones.';
 
 alter table public.cierres enable row level security;
 

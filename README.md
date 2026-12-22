@@ -54,6 +54,29 @@ patrón. Es la función que convierte el registro en un control real:
 Los umbrales se ajustan por cliente en `js/cliente.js → ALERTAS`. El Resumen muestra el rendimiento
 real (km/galón) y el costo por kilómetro de cada vehículo, y el Excel incluye las columnas de alertas.
 
+### Urea (AdBlue) y otros insumos que no son combustible
+
+Los motores diésel modernos requieren urea, que se carga en la misma estación y se paga con la misma
+tarjeta, pero **no mueve el vehículo**. Si se registra como diésel, infla los galones del vehículo,
+hunde su rendimiento aparente y dispara alertas de precio que no corresponden a ningún problema.
+
+La app trae el tipo **Urea (AdBlue)** y la lista `js/cliente.js → TIPOS_NO_COMBUSTIBLE`, que define
+cuáles de los tipos no son combustible. Para esos registros:
+
+| | |
+|---|---|
+| Su costo | **Sí** cuenta como gasto del vehículo y entra en el cuadre de saldos |
+| Sus galones | **No** entran en el rendimiento (km/galón) ni en el balance de combustible |
+| Alerta "supera el tanque" | No se aplica: van a un depósito aparte, mucho más pequeño |
+| Alerta "tanqueos muy seguidos" | No se aplica: cargar urea no es tanquear |
+| Kilometraje, aritmética, recibo repetido | **Sí** se revisan, como en cualquier otro registro |
+| Costo por galón promedio | Se calcula solo con el combustible, para que sea un precio real |
+
+El lector de recibos reconoce `UREA`, `ADBLUE`, `AUS 32` y `ARLA 32`, y los evalúa **antes** que el
+diésel, porque esos recibos suelen traer impresa también la palabra "diesel".
+
+Si un cliente no usa urea, basta con dejar `TIPOS_NO_COMBUSTIBLE: []`.
+
 ## 🎯 Control de riesgo por pérdida ([`js/riesgo.js`](js/riesgo.js))
 
 Pestaña **Riesgo**: convierte las alertas en cifras y en seguimiento.

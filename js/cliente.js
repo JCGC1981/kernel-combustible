@@ -37,7 +37,13 @@ window.KE_CLIENTE = {
   URL_APP: "https://jcgc1981.github.io/kernel-combustible/",
   ZONA_HORARIA: "America/Bogota",
   MONEDA: "COP",
-  TIPOS_COMBUSTIBLE: ["Corriente", "Extra", "Diésel (ACPM)", "GNV"],
+  TIPOS_COMBUSTIBLE: ["Corriente", "Extra", "Diésel (ACPM)", "GNV", "Urea (AdBlue)"],
+  // De la lista anterior, cuáles NO son combustible que mueva el vehículo.
+  // La urea (AdBlue) se carga en la estación y se paga con la misma tarjeta, pero
+  // va a un depósito aparte: su costo cuenta como gasto, sus galones no entran en
+  // el rendimiento ni en el balance de combustible. Si un cliente no usa urea,
+  // basta con dejar la lista vacía: [].
+  TIPOS_NO_COMBUSTIBLE: ["Urea (AdBlue)"],
   MEDIOS_RECARGA: ["Transferencia", "Efectivo", "Tarjeta corporativa", "Chip / Tarjeta de combustible", "Otro"],
   BUCKET_RECIBOS: "recibos",
 

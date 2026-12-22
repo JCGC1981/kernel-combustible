@@ -41,10 +41,15 @@ Para cambiar tu contraseña: botón **🔑** arriba.
 3. Espera unos segundos: **la app lee sola los datos** y los llena (quedan marcados en amarillo).
 4. **Revisa que coincidan con el recibo**, especialmente:
    - Número de recibo
+   - **Tipo de combustible** (Corriente, Extra, Diésel…) — que sea el que de verdad cargaste
    - Galones
    - Valor por galón
 5. Completa lo que falte. **Escribe siempre el kilometraje** del tablero.
 6. Toca **Enviar al administrador**.
+
+> **Si cargaste urea (AdBlue):** elige el tipo **Urea (AdBlue)**, nunca "Diésel". La urea no es
+> combustible y la app la lleva en una cuenta aparte. Si la registras como diésel, el vehículo
+> aparece gastando combustible que no gastó.
 
 Listo. Abajo puedes ver tus últimos tanqueos y si ya fueron aprobados.
 
