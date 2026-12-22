@@ -215,6 +215,27 @@ main.content { max-width: 1200px; margin: 0 auto; padding: 1rem; }
 .lista-tanqueos .item .p { font-weight: 700; }
 .lista-tanqueos .item .v { font-weight: 700; text-align: right; }
 
+/* ---------- Alertas de consumo anómalo ---------- */
+.badge.alerta-alta { background: var(--red-soft); color: #991b1b; }
+.badge.alerta-media { background: var(--amber-soft); color: #92400e; }
+.badge.alerta-baja { background: var(--primary-soft); color: var(--primary); }
+tr:has(.alerta-alta) { background: #fff7f7; }
+
+/* ---------- Tabla compacta (cierres) ---------- */
+table.mini { width: 100%; font-size: .9rem; }
+table.mini td { padding: .3rem .2rem; border-bottom: 1px solid var(--border); white-space: normal; }
+table.mini tr.total td { border-top: 2px solid var(--primary); border-bottom: none; padding-top: .45rem; }
+table.mini td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Índice de riesgo ---------- */
+.indice-barra { position: relative; display: inline-block; width: 86px; height: 16px; background: #eef0f4; border-radius: 999px; overflow: hidden; vertical-align: middle; }
+.indice-barra .relleno { height: 100%; border-radius: 999px; }
+.indice-barra .relleno.nivel-critico { background: var(--red); }
+.indice-barra .relleno.nivel-alto { background: #ea580c; }
+.indice-barra .relleno.nivel-medio { background: var(--accent); }
+.indice-barra .relleno.nivel-bajo { background: var(--green); }
+.indice-barra span { position: absolute; inset: 0; text-align: center; font-size: .7rem; font-weight: 700; line-height: 16px; color: #111827; }
+
 /* ---------- Lectura automática (OCR) ---------- */
 .ocr-progreso { margin-top: .6rem; font-size: .85rem; color: var(--primary); font-weight: 600; }
 .ocr-progreso .barra { height: 8px; background: var(--primary-soft); border-radius: 999px; overflow: hidden; margin-top: .3rem; }

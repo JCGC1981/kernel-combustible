@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' data: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://tessdata.projectnaptha.com; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Panel administrador · Kernel Energy</title>
+  <title>Panel administrador · {empresa}</title>
   <meta name="theme-color" content="#001a7c">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
@@ -14,15 +14,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="js/cliente.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script src="js/biometria.js"></script>
+  <script src="js/alertas.js"></script>
+  <script src="js/riesgo.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="assets/isotipo.png" alt="Kernel Energy">
-      <div><strong>Kernel Energy</strong><span>Control de combustible</span></div>
+      <img data-isotipo src="assets/isotipo.png" alt="">
+      <div><strong data-empresa>Kernel Energy</strong><span>Control de combustible</span></div>
     </div>
     <nav class="tabs" id="tabs">
       <button data-tab="resumen" class="active">Resumen</button>
@@ -31,6 +34,8 @@
       <button data-tab="vehiculos">Vehículos</button>
       <button data-tab="seguros">Seguros <span id="badgeSeguros" class="badge count" hidden></span></button>
       <button data-tab="conductores">Conductores</button>
+      <button data-tab="riesgo">Riesgo <span id="badgeCasos" class="badge count" hidden></span></button>
+      <button data-tab="cierres">Cierre mensual</button>
       <button data-tab="auditoria">Auditoría</button>
     </nav>
     <div class="userbox">
@@ -81,6 +86,17 @@
           <div><label>Placa</label><select id="fPlaca"><option value="">Todas</option></select></div>
           <div><label>Conductor</label><select id="fConductor"><option value="">Todos</option></select></div>
           <div><label>Estado</label><select id="fEstado"><option value="">Todos</option><option value="pendiente">Pendiente</option><option value="aprobado">Aprobado</option><option value="rechazado">Rechazado</option></select></div>
+          <div><label>Alerta</label><select id="fAlerta">
+            <option value="">Todas</option>
+            <option value="si">⚠️ Solo con alerta</option>
+            <option value="no">Sin alerta</option>
+            <option value="capacidad">Supera el tanque</option>
+            <option value="kilometraje">Kilometraje inconsistente</option>
+            <option value="duplicado">Recibo repetido</option>
+            <option value="rendimiento">Rendimiento bajo</option>
+            <option value="frecuencia">Tanqueos muy seguidos</option>
+            <option value="precio">Precio fuera de rango</option>
+          </select></div>
           <div><label>Desde</label><input type="date" id="fDesde"></div>
           <div><label>Hasta</label><input type="date" id="fHasta"></div>
           <div><label>Recibo / estación</label><input type="search" id="fTexto" placeholder="Buscar…"></div>
@@ -131,6 +147,7 @@
 
     <!-- ================= CONDUCTORES ================= -->
     <section id="tab-conductores" class="tab">
+      <div id="avisoSoloLectura" hidden></div>
       <div class="card">
         <div class="card-title"><h2>Agregar conductor</h2><button class="btn sm" id="btnCompartir" title="Mensaje con el enlace e instrucciones para enviar por WhatsApp">📲 Compartir app</button></div>
         <p class="muted small">El conductor ingresará a la app con su <strong>cédula</strong> y la contraseña que definas aquí. Solo podrá tomar la foto del recibo y enviarla.</p>
@@ -144,9 +161,100 @@
         </form>
         <div id="msgConductor" class="alert" hidden></div>
       </div>
+
+      <div class="card">
+        <div class="card-title"><h2>Agregar usuario del panel</h2></div>
+        <p class="muted small">Para el gerente, el contador o el revisor fiscal. El <strong>auditor</strong> ve y exporta toda la información pero <strong>no puede modificar nada</strong>; el <strong>administrador</strong> tiene control total.</p>
+        <form id="formUsuarioPanel" class="grid grid-4">
+          <div class="field"><label for="uNombre">Nombre completo *</label><input type="text" id="uNombre" required maxlength="80" placeholder="Ej: Ana María Rojas"></div>
+          <div class="field"><label for="uCorreo">Correo electrónico *</label><input type="email" id="uCorreo" required maxlength="100" placeholder="contador@empresa.com"></div>
+          <div class="field"><label for="uRol">Tipo de usuario *</label><select id="uRol">
+            <option value="auditor">Auditor (solo consulta)</option>
+            <option value="admin">Administrador (control total)</option>
+          </select></div>
+          <div class="field"><label for="uClave">Contraseña inicial *</label><input type="text" id="uClave" required minlength="8" maxlength="40" placeholder="Mínimo 8 caracteres"></div>
+          <div style="grid-column:1/-1"><button type="submit" class="btn primary" id="btnCrearUsuario">+ Crear usuario</button></div>
+        </form>
+        <div id="msgUsuario" class="alert" hidden></div>
+      </div>
+
       <div class="card">
         <div class="card-title"><h2>Usuarios y conductores</h2></div>
         <div class="table-wrap"><table id="tablaConductores"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= RIESGO ================= -->
+    <section id="tab-riesgo" class="tab">
+      <div class="card">
+        <div class="card-title">
+          <h2>Control de riesgo por pérdida de combustible</h2>
+          <button class="btn sm success" id="btnExcelRiesgo">📊 Exportar informe</button>
+        </div>
+        <div class="filters">
+          <div><label>Desde</label><input type="date" id="rgDesde"></div>
+          <div><label>Hasta</label><input type="date" id="rgHasta"></div>
+          <div><label>Período rápido</label><select id="rgPeriodo">
+            <option value="30">Últimos 30 días</option>
+            <option value="90" selected>Últimos 90 días</option>
+            <option value="180">Últimos 6 meses</option>
+            <option value="365">Último año</option>
+            <option value="">Todo el histórico</option>
+          </select></div>
+        </div>
+        <div id="rgKpis" class="kpis"></div>
+        <div id="rgMetodo" class="alert warn small" hidden></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><h3>Balance de combustible por vehículo</h3></div>
+        <p class="muted small">Compara los galones comprados con los que el recorrido justifica.
+          Una diferencia positiva sostenida es la señal de pérdida: fuga, desvío o falla mecánica.</p>
+        <div class="table-wrap"><table id="tablaRiesgoVeh"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><h3>Riesgo por conductor</h3></div>
+        <p class="muted small">El índice mide densidad y gravedad de alertas más el exceso de consumo
+          de los vehículos que condujo. <strong>No es una acusación</strong>: indica dónde revisar primero.</p>
+        <div class="table-wrap"><table id="tablaRiesgoCond"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h3>Casos de investigación</h3>
+          <div class="row">
+            <select id="rgEstadoCaso" class="sm">
+              <option value="">Todos los estados</option>
+              <option value="abiertos" selected>Abiertos y en revisión</option>
+              <option value="abierto">Abierto</option>
+              <option value="en_revision">En revisión</option>
+              <option value="justificado">Justificado</option>
+              <option value="confirmado">Pérdida confirmada</option>
+              <option value="descartado">Descartado</option>
+            </select>
+            <button class="btn sm primary" id="btnNuevoCaso">+ Abrir caso</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="tablaCasos"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= CIERRE MENSUAL ================= -->
+    <section id="tab-cierres" class="tab">
+      <div class="card">
+        <div class="card-title"><h2>Cierre mensual</h2></div>
+        <p class="muted small">Al cerrar un mes, sus tanqueos y recargas quedan <strong>bloqueados</strong>:
+          no se pueden crear, modificar ni eliminar. El cierre queda firmado por quien lo realiza y con una
+          <strong>huella de integridad</strong> que permite comprobar después que los datos no fueron alterados.
+          El saldo final de un mes es el saldo inicial del siguiente.</p>
+
+        <div id="cierrePendiente"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><h3>Meses cerrados</h3><span class="muted small" id="cierreResumenTotales"></span></div>
+        <div class="table-wrap"><table id="tablaCierres"></table></div>
       </div>
     </section>
 

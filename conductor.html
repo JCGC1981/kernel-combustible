@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' data: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://tessdata.projectnaptha.com; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Registrar tanqueo · Kernel Energy</title>
+  <title>Registrar tanqueo · {empresa}</title>
   <meta name="theme-color" content="#001a7c">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+  <script src="js/cliente.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script src="js/biometria.js"></script>
@@ -22,8 +23,8 @@
 <body class="conductor">
   <header class="topbar">
     <div class="brand">
-      <img src="assets/isotipo.png" alt="Kernel Energy">
-      <div><strong>Kernel Energy</strong><span>Registro de tanqueo</span></div>
+      <img data-isotipo src="assets/isotipo.png" alt="">
+      <div><strong data-empresa>Kernel Energy</strong><span>Registro de tanqueo</span></div>
     </div>
     <div class="grow"></div>
     <div class="userbox">

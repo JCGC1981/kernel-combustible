@@ -30,7 +30,7 @@ window.KE_BIO = (function () {
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge: aleatorio(),
-        rp: { name: "Kernel Energy · Combustible" },
+        rp: { name: ((window.KE_CONFIG && window.KE_CONFIG.EMPRESA_CORTA) || "Empresa") + " · Combustible" },
         user: { id: new TextEncoder().encode(usuario.id), name: usuario.email, displayName: usuario.nombre || usuario.email },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
@@ -71,7 +71,7 @@ window.KE_BIO = (function () {
       div.className = "bio-lock";
       div.innerHTML = `
         <div class="bio-card">
-          <img src="assets/logo-kernel.png" alt="Kernel Energy" class="bio-logo">
+          <img src="${(window.KE_CONFIG && window.KE_CONFIG.LOGO) || "assets/logo-kernel.png"}" alt="" class="bio-logo">
           <p class="bio-hola">Hola, <strong>${(perfil && perfil.nombre) || (d && d.nombre) || ""}</strong></p>
           <button class="btn primary big block" id="bioBtn">🔒 Desbloquear con huella</button>
           <p class="bio-msg muted small" id="bioMsg"></p>

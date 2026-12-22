@@ -1,7 +1,32 @@
 /* Pantalla de ingreso: contraseña → (verificación en dos pasos) → (huella) → panel o registro */
 (async function () {
   if (window.KE_SIN_CONFIG) return;
-  const { $, toast, mensajeError } = KE;
+  const { $, toast, mensajeError, escapeHtml } = KE;
+
+  // Pie de la pantalla: proveedor del software y aviso de tratamiento de datos
+  (function pieLegal() {
+    const prov = KE.cfg.PROVEEDOR || {}, priv = KE.cfg.PRIVACIDAD || {};
+    const pie = $("#pieProveedor");
+    if (!pie) return;
+    const partes = [];
+    if (prov.mostrarCredito && prov.nombre) partes.push(`Desarrollado por ${escapeHtml(prov.nombre)}`);
+    if (priv.mostrar && priv.texto) partes.push(`<button type="button" class="link" id="verPrivacidad">Tratamiento de datos</button>`);
+    pie.innerHTML = partes.join(" · ");
+    const btn = $("#verPrivacidad");
+    if (btn) btn.addEventListener("click", () => {
+      const caja = document.createElement("div");
+      caja.className = "modal-backdrop";
+      caja.innerHTML = `<div class="modal" style="max-width:620px">
+        <div class="modal-head"><h2>Tratamiento de datos personales</h2><button class="close" aria-label="Cerrar">×</button></div>
+        <p class="small" style="white-space:pre-line">${escapeHtml(priv.texto)}</p>
+        <div class="actions"><button class="btn primary" data-ok>Entendido</button></div></div>`;
+      document.body.appendChild(caja);
+      const cerrar = () => caja.remove();
+      caja.querySelector(".close").addEventListener("click", cerrar);
+      caja.querySelector("[data-ok]").addEventListener("click", cerrar);
+      caja.addEventListener("click", (ev) => { if (ev.target === caja) cerrar(); });
+    });
+  })();
   const msg = $("#msg");
   const formLogin = $("#formLogin");
   const formClave = $("#formNuevaClave");

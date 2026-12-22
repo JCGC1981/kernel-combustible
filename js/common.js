@@ -1,14 +1,14 @@
 /* Utilidades compartidas: cliente Supabase, formatos, sesión, imágenes */
 (function () {
   const cfg = window.KE_CONFIG || {};
-  const sinConfigurar = !cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes("TU-PROYECTO") || !cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_ANON_KEY.startsWith("TU_");
+  const sinConfigurar = !cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes("TU-PROYECTO") || cfg.SUPABASE_URL.includes("PEGAR") || !cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_ANON_KEY.startsWith("TU_") || cfg.SUPABASE_ANON_KEY.includes("PEGAR");
 
   if (sinConfigurar) {
     document.addEventListener("DOMContentLoaded", () => {
       document.body.innerHTML = `
         <div class="config-error">
           <h2>Falta configurar Supabase</h2>
-          <p>Abre el archivo <code>js/config.js</code> y reemplaza <code>SUPABASE_URL</code> y
+          <p>Abre el archivo <code>js/cliente.js</code> y reemplaza <code>SUPABASE_URL</code> y
           <code>SUPABASE_ANON_KEY</code> con los valores de tu proyecto
           (Supabase → Project Settings → API). Luego vuelve a publicar en GitHub.</p>
         </div>`;
@@ -28,7 +28,7 @@ window.KE = (function () {
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const fmtCOP = (n) =>
-    new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(Number(n) || 0);
+    new Intl.NumberFormat("es-CO", { style: "currency", currency: cfg.MONEDA || "COP", maximumFractionDigits: 0 }).format(Number(n) || 0);
   const fmtNum = (n, dec = 2) =>
     new Intl.NumberFormat("es-CO", { minimumFractionDigits: 0, maximumFractionDigits: dec }).format(Number(n) || 0);
   const fmtFechaHora = (iso) =>
@@ -56,7 +56,7 @@ window.KE = (function () {
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // Conductores: ingresan con cédula → cuenta técnica cedula@dominio
-  const DOMINIO_CONDUCTORES = cfg.DOMINIO_CONDUCTORES || "conductores.kernelenergy.com";
+  const DOMINIO_CONDUCTORES = cfg.DOMINIO_CONDUCTORES || "conductores.empresa.com";
   const esCedula = (v) => /^\d{5,15}$/.test(String(v || "").trim());
   const aCorreoUsuario = (v) => { const s = String(v || "").trim(); return esCedula(s) ? `${s}@${DOMINIO_CONDUCTORES}` : s.toLowerCase(); };
   const esCorreoConductor = (email) => new RegExp(`^\\d{5,15}@${DOMINIO_CONDUCTORES.replace(/\./g, "\\.")}$`).test(email || "");
@@ -90,7 +90,9 @@ window.KE = (function () {
       location.replace("index.html");
       return new Promise(() => {});
     }
+    const rolesPanel = ["admin", "auditor"];
     if (rol === "admin" && perfil.rol !== "admin") { location.replace("conductor.html"); return new Promise(() => {}); }
+    if (rol === "panel" && !rolesPanel.includes(perfil.rol)) { location.replace("conductor.html"); return new Promise(() => {}); }
     // Verificación en dos pasos pendiente → volver al ingreso para pedir el código
     try {
       const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -164,6 +166,8 @@ window.KE = (function () {
 
   function mensajeError(error) {
     const m = (error && error.message) || String(error);
+    if (/ya fue cerrado contablemente/i.test(m)) return m.replace(/^.*?(El per)/s, "$1");
+    if (/duplicate key/i.test(m) && /cierres/i.test(m)) return "Ese mes ya está cerrado.";
     if (/duplicate key|tanqueos_recibo_placa_uidx/i.test(m)) return "Ya existe un tanqueo con ese número de recibo para esa placa.";
     if (/row-level security/i.test(m)) return "No tienes permiso para realizar esta acción.";
     if (/Invalid login credentials/i.test(m)) return "Cédula/correo o contraseña incorrectos.";

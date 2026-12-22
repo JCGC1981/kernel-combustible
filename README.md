@@ -1,12 +1,97 @@
 # ⛽ Kernel Energy · Control de Combustible
 
-Aplicación web instalable (PWA) y **100 % gratuita** para controlar el consumo de combustible
-de la flota de **Kernel Energy S.A.S.**
+Aplicación web instalable (PWA) para controlar el consumo de combustible de una flota.
+Funciona sobre infraestructura **gratuita** (GitHub Pages + Supabase).
+
+## 📦 Versión producto (para instalar en empresas clientes)
+
+Esta aplicación está preparada para venderse e instalarse en otras empresas **sin tocar el código**:
+toda la personalización (nombre, NIT, logo, colores, flota, combustibles, alertas, datos del
+proveedor) está en un solo archivo, [`js/cliente.js`](js/cliente.js).
+
+| Documento | Para qué |
+|---|---|
+| [GUIA-INSTALACION.md](GUIA-INSTALACION.md) | Instalar la app en un cliente nuevo (25 min, paso a paso) |
+| [MANUAL-ADMINISTRADOR.md](MANUAL-ADMINISTRADOR.md) | Entregar al cliente |
+| [HOJA-CONDUCTOR.md](HOJA-CONDUCTOR.md) | Imprimir y entregar a cada conductor |
+| [supabase/instalacion-completa.sql](supabase/instalacion-completa.sql) | Deja la base de datos lista con un solo pegado |
+| [comercial/PROPUESTA-COMERCIAL.md](comercial/PROPUESTA-COMERCIAL.md) | Propuesta para enviar al prospecto |
+| [comercial/CONTRATO-LICENCIA.md](comercial/CONTRATO-LICENCIA.md) | Contrato de licencia, soporte y tratamiento de datos |
+| [comercial/PRECIOS-Y-ESTRATEGIA.md](comercial/PRECIOS-Y-ESTRATEGIA.md) | Interno: precios, objeciones y proceso de venta |
+
+> La carpeta `comercial/` es de uso interno del proveedor. **No la subas al repositorio público de
+> un cliente**: contiene tu lista de precios.
+
+**Modelo de licencia:** cada cliente tiene su propia cuenta de Supabase y su propio sitio, creados
+**a nombre del cliente**. Él es el dueño de sus datos; el proveedor entra como colaborador para dar
+soporte. Esto separa la información entre empresas, mantiene el costo de infraestructura en cero y
+evita que el proveedor quede como responsable del tratamiento de datos ajenos.
 
 | Rol | Qué puede hacer |
 |---|---|
+| **Auditor** | Ve y exporta **toda** la información (tanqueos, fotos, recargas, auditoría) pero **no puede modificar nada**. Pensado para el contador o el revisor fiscal. |
 | **Administrador** | Panel completo: saldo, recargas en COP, todos los tanqueos con foto del recibo, aprobar/rechazar, gráficas, exportar a Excel (CSV), gestionar vehículos y conductores. También puede registrar sus propios tanqueos con foto (botón **📷 Registrar tanqueo**); quedan aprobados de inmediato. |
 | **Conductor** | Únicamente: tomar la foto del recibo desde la app; **la app lee automáticamente los datos del recibo** (fecha, N° recibo, galones, $/galón, total, combustible, estación, placa, kilometraje), el conductor los verifica y envía. Ve el estado de sus propios envíos. No ve nada más. |
+
+## 🚨 Control de consumos anómalos
+
+La app revisa sola cada tanqueo ([`js/alertas.js`](js/alertas.js)) y marca los que se salen del
+patrón. Es la función que convierte el registro en un control real:
+
+| Alerta | Se dispara cuando |
+|---|---|
+| ⛔ Supera el tanque | Se cargaron más galones de los que cabe en el vehículo |
+| ⛔ Kilometraje inconsistente | El kilometraje es menor que el del tanqueo anterior |
+| ⛔ Recibo repetido | El mismo número de recibo aparece en dos tanqueos |
+| ⛔ El total no cuadra | El valor registrado no corresponde a galones × precio |
+| ⚠️ Rendimiento bajo | El vehículo rindió muy por debajo de su promedio de km/galón |
+| ⚠️ Tanqueos muy seguidos | Dos tanqueos del mismo vehículo con pocas horas de diferencia |
+| ⚠️ Fuera de jornada | Tanqueo en día no laboral o fuera del horario habitual |
+| ℹ️ Precio fuera de rango | El precio por galón se aleja del habitual del período |
+| ℹ️ Conductor no asignado | Lo tanqueó alguien distinto al conductor del vehículo |
+| ℹ️ Estación inusual | Única vez que ese vehículo tanqueó en esa estación |
+
+Los umbrales se ajustan por cliente en `js/cliente.js → ALERTAS`. El Resumen muestra el rendimiento
+real (km/galón) y el costo por kilómetro de cada vehículo, y el Excel incluye las columnas de alertas.
+
+## 🎯 Control de riesgo por pérdida ([`js/riesgo.js`](js/riesgo.js))
+
+Pestaña **Riesgo**: convierte las alertas en cifras y en seguimiento.
+
+**Balance de combustible por vehículo.** Compara los galones comprados con los que el recorrido
+justifica (`km ÷ rendimiento base`) y valoriza la diferencia en pesos. Entrega la **pérdida
+estimada** del período.
+
+> **Límite del método, declarado en la propia pantalla:** el balance solo es concluyente cuando el
+> vehículo tiene registrado su **rendimiento esperado** (ficha técnica o medición controlada). Si no
+> lo tiene, se compara contra su propio histórico: eso detecta *deterioro*, no el nivel absoluto de
+> pérdida. La app marca con `✓` los vehículos concluyentes y con `~` los indicativos.
+
+**Índice de riesgo 0-100** por vehículo y por conductor, que pondera densidad y gravedad de alertas
+(40), exceso del balance (35) y caída de rendimiento (25).
+
+**Casos de investigación** ([`supabase/riesgo.sql`](supabase/riesgo.sql)): cada hallazgo puede
+abrirse como caso con responsable, valor estimado, conclusión, acción tomada y valor recuperado.
+Estados: abierto → en revisión → justificado / pérdida confirmada / descartado. Todo queda en la
+auditoría inalterable. **Informe de riesgo en Excel** con 5 hojas, incluida la nota metodológica.
+
+## 🔒 Cierre mensual ([`supabase/cierres.sql`](supabase/cierres.sql))
+
+Pestaña **Cierre mensual**: congela el período para efectos contables.
+
+- Al cerrar un mes, sus tanqueos y recargas quedan **bloqueados por la base de datos** (trigger):
+  no se pueden crear, modificar ni eliminar, ni siquiera llamando directamente a la API.
+- El cierre se firma con usuario, fecha y hora, y guarda una **huella SHA-256** de todos los
+  movimientos. La app la recalcula cada vez y marca **✓ íntegro** o **⚠ alterado**, de modo que una
+  manipulación posterior de la base queda en evidencia.
+- El **saldo final** de un mes es el **saldo inicial** del siguiente.
+- No deja cerrar un mes en curso, con tanqueos sin revisar o con el mes anterior abierto.
+- **Acta en Excel** con el cuadre, indicadores (costo por galón y por kilómetro), pérdida estimada,
+  huella, detalle por vehículo y los tanqueos del mes.
+- **Reapertura** posible solo por el administrador y exigiendo motivo, que queda en la auditoría.
+
+> ⚠️ `cierres.sql` usa la zona horaria `America/Bogota`. Si el cliente está en otro huso, cámbiala
+> para que coincida con `js/cliente.js → ZONA_HORARIA`.
 
 ## 🛡️ Seguridad
 

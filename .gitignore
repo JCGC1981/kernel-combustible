@@ -1,0 +1,21 @@
+# ============================================================
+#  Archivos que NUNCA deben subir al repositorio público
+# ============================================================
+
+# Documentación comercial interna: contratos, lista de precios y
+# estrategia de ventas. El repositorio es público (GitHub Pages lo
+# exige en el plan gratuito), así que esto no puede salir de aquí.
+comercial/
+
+# Basura de Windows / OneDrive
+Thumbs.db
+desktop.ini
+ehthumbs.db
+*.lnk
+~$*
+
+# Temporales y respaldos
+*.tmp
+*.bak
+*.old
+*.log
